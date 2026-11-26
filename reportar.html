@@ -42,16 +42,22 @@
     textarea:focus { outline: none; border-color: var(--c-accent); }
     .count { margin: 0 0 18px; color: var(--c-text-3); font-size: 12.5px; text-align: right; }
     .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 8px; }
-    .shot { position: relative; aspect-ratio: 1 / 1; border-radius: 12px; background: var(--c-surface-2) center / cover no-repeat; overflow: hidden; }
+    /* Quadrados pelo padding-top: aspect-ratio não existe no Safari antes do
+       iOS 15, e lá a miniatura ficava com altura zero (parecia não adicionar). */
+    .shot { position: relative; height: 0; padding-top: 100%; border-radius: 12px; background: var(--c-surface-2) center / cover no-repeat; overflow: hidden; }
+    .shot.loading::after { content: ""; position: absolute; top: 50%; left: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid rgba(255, 255, 255, .15); border-top-color: var(--c-accent); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .shot button { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .65); color: #fff; font: inherit; font-size: 18px; line-height: 30px; cursor: pointer; }
-    .add-shot { display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1 / 1; border: 2px dashed rgba(255, 255, 255, .18); border-radius: 12px; background: transparent; color: var(--c-text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .add-shot { position: relative; display: block; height: 0; padding-top: 100%; border: 2px dashed rgba(255, 255, 255, .18); border-radius: 12px; color: var(--c-text-2); font-size: 13px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .add-shot .in { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .file-input { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+    .shots-status { margin: 0 0 10px; font-size: 13px; color: #ffb3b5; }
+    .shots-status:empty { display: none; }
     .add-shot b { display: block; margin-bottom: 4px; color: var(--c-accent); font-size: 26px; line-height: 1; }
     .hint { margin: 0 0 20px; color: var(--c-text-3); font-size: 12.5px; }
     .status { margin: 12px 0 0; color: var(--c-text-3); font-size: 13.5px; text-align: center; }
     .status:empty { display: none; }
     .status.error { color: #ffb3b5; }
-    .fine { margin: 18px 0 0; color: var(--c-text-3); font-size: 12.5px; text-align: center; }
-    .fine a { color: var(--c-text-2); }
     .ok-mark { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin-bottom: 14px; border-radius: 50%; background: rgba(92, 203, 138, .16); }
     .ok-mark::before { content: ""; width: 20px; height: 11px; margin-top: -5px; border-left: 3px solid var(--c-success); border-bottom: 3px solid var(--c-success); transform: rotate(-45deg); }
     .again { display: block; width: 100%; margin-top: 16px; padding: 14px; border: 2px solid var(--c-line); border-radius: 999px; background: transparent; color: var(--c-text); font: inherit; font-weight: 700; cursor: pointer; }
@@ -77,18 +83,18 @@
         <p class="count" id="count">0/2000</p>
         <label class="field" data-i18n="shotsLabel">Imagens (opcional)</label>
         <div class="shots" id="shots"></div>
-        <input id="file" type="file" accept="image/*" multiple class="hidden">
+        <p id="shots-status" class="shots-status" aria-live="polite"></p>
+        <input id="file" type="file" accept="image/*" multiple class="file-input">
         <p class="hint" data-i18n="shotsHint">Até 3 imagens. Fotos da tela ou capturas.</p>
         <button id="send" class="primary" type="submit" data-i18n="send">Enviar</button>
         <p id="status" class="status" aria-live="polite"></p>
       </form>
-      <p class="fine"><span data-i18n="chatHint">Prefere conversar?</span> <a id="chat-link" href="#" data-i18n="chatLink">Fale com o suporte</a></p>
     </section>
 
     <section id="done" class="card hidden">
       <div class="ok-mark" aria-hidden="true"></div>
       <h2 data-i18n="doneTitle">Recebemos, obrigado!</h2>
-      <p data-i18n="doneText">Vamos olhar o que aconteceu. Se precisarmos de mais detalhes, a resposta aparece no chat do suporte.</p>
+      <p data-i18n="doneText">Vamos olhar o que aconteceu. Obrigado por ajudar a melhorar o Sofá TV.</p>
       <button id="again" class="again" type="button" data-i18n="again">Reportar outro problema</button>
     </section>
 
@@ -113,14 +119,14 @@
       shotsLabel: "Imagens (opcional)", shotsHint: "Até 3 imagens. Fotos da tela ou capturas.",
       add: "Adicionar", remove: "Remover imagem",
       send: "Enviar", sending: "Enviando…",
-      chatHint: "Prefere conversar?", chatLink: "Fale com o suporte",
       doneTitle: "Recebemos, obrigado!",
-      doneText: "Vamos olhar o que aconteceu. Se precisarmos de mais detalhes, a resposta aparece no chat do suporte.",
+      doneText: "Vamos olhar o que aconteceu. Obrigado por ajudar a melhorar o Sofá TV.",
       again: "Reportar outro problema",
       problemTitle: "Não encontramos esta TV", problemText: "Abra de novo o QR Code mostrado na tela da TV.",
       empty: "Descreva o problema antes de enviar.",
       badImage: "Não deu para abrir essa imagem. Tente outra.",
       tooMany: "No máximo 3 imagens.",
+      wait: "Espere as imagens terminarem de carregar.",
       rate: "Muitos reportes seguidos. Espere um pouco e tente de novo.",
       busy: "Estamos recebendo muitos reportes agora. Tente em uma hora.",
       error: "Não foi possível enviar. Confira a internet e tente de novo."
@@ -133,14 +139,14 @@
       shotsLabel: "Images (optional)", shotsHint: "Up to 3 images. Photos of the screen or screenshots.",
       add: "Add", remove: "Remove image",
       send: "Send", sending: "Sending…",
-      chatHint: "Rather talk?", chatLink: "Contact support",
       doneTitle: "Got it, thank you!",
-      doneText: "We will look into it. If we need more details, the answer shows up in the support chat.",
+      doneText: "We will look into it. Thanks for helping make Sofá TV better.",
       again: "Report another problem",
       problemTitle: "We could not find this TV", problemText: "Open the QR code shown on the TV again.",
       empty: "Describe the problem before sending.",
       badImage: "That image could not be opened. Try another one.",
       tooMany: "Up to 3 images.",
+      wait: "Wait for the images to finish loading.",
       rate: "Too many reports in a row. Wait a bit and try again.",
       busy: "We are getting many reports right now. Try again in an hour.",
       error: "Could not send. Check your connection and try again."
@@ -153,14 +159,14 @@
       shotsLabel: "Imágenes (opcional)", shotsHint: "Hasta 3 imágenes. Fotos de la pantalla o capturas.",
       add: "Añadir", remove: "Quitar imagen",
       send: "Enviar", sending: "Enviando…",
-      chatHint: "¿Prefieres conversar?", chatLink: "Habla con soporte",
       doneTitle: "¡Recibido, gracias!",
-      doneText: "Vamos a revisarlo. Si necesitamos más detalles, la respuesta aparece en el chat de soporte.",
+      doneText: "Vamos a revisarlo. Gracias por ayudar a mejorar Sofá TV.",
       again: "Reportar otro problema",
       problemTitle: "No encontramos esta TV", problemText: "Abre de nuevo el código QR que muestra la TV.",
       empty: "Describe el problema antes de enviar.",
       badImage: "No se pudo abrir esa imagen. Prueba otra.",
       tooMany: "Como máximo 3 imágenes.",
+      wait: "Espera a que las imágenes terminen de cargar.",
       rate: "Demasiados reportes seguidos. Espera un poco y vuelve a intentarlo.",
       busy: "Estamos recibiendo muchos reportes ahora. Inténtalo en una hora.",
       error: "No se pudo enviar. Revisa la conexión e inténtalo de nuevo."
@@ -172,6 +178,7 @@
   var version = (params.get("v") || "").slice(0, 20);
   var lang = pickLanguage();
   var shots = [];   // { url, data }
+  var pending = 0;  // imagens ainda sendo preparadas
   var busy = false;
 
   function pickLanguage() {
@@ -183,6 +190,7 @@
   function t(name) { return TEXT[lang][name] || TEXT.pt[name] || name; }
   function $(id) { return document.getElementById(id); }
   function show(id, on) { $(id).classList.toggle("hidden", !on); }
+  function shotsStatus(text) { $("shots-status").textContent = text || ""; }
   function status(text, error) {
     $("status").textContent = text || "";
     $("status").classList.toggle("error", !!error);
@@ -204,7 +212,7 @@
     shots.forEach(function (shot, i) {
       var tile = document.createElement("div");
       tile.className = "shot";
-      tile.style.backgroundImage = "url(" + shot.url + ")";
+      tile.style.backgroundImage = 'url("' + shot.url + '")';
       var remove = document.createElement("button");
       remove.type = "button";
       remove.setAttribute("aria-label", t("remove"));
@@ -212,62 +220,92 @@
       remove.addEventListener("click", function () {
         URL.revokeObjectURL(shot.url);
         shots.splice(i, 1);
+        shotsStatus("");
         renderShots();
       });
       tile.appendChild(remove);
       box.appendChild(tile);
     });
-    if (shots.length < MAX_IMAGES) {
-      var add = document.createElement("button");
-      add.type = "button";
+    for (var p = 0; p < pending; p++) {
+      var wait = document.createElement("div");
+      wait.className = "shot loading";
+      box.appendChild(wait);
+    }
+    if (shots.length + pending < MAX_IMAGES) {
+      // Um <label> ligado ao input abre a galeria/câmera de forma nativa:
+      // mais confiável no iPhone do que chamar input.click() por código.
+      var add = document.createElement("label");
       add.className = "add-shot";
-      add.innerHTML = "<b>+</b>";
-      add.appendChild(document.createTextNode(t("add")));
-      add.addEventListener("click", function () { $("file").click(); });
+      add.htmlFor = "file";
+      var inner = document.createElement("span");
+      inner.className = "in";
+      inner.innerHTML = "<b>+</b>";
+      inner.appendChild(document.createTextNode(t("add")));
+      add.appendChild(inner);
       box.appendChild(add);
     }
   }
 
   /* A foto do celular vira um JPEG de até 1600 px: sobe rápido e cabe no
-     limite da função, sem perder a leitura da tela. */
+     limite da função, sem perder a leitura da tela. Se o navegador não
+     conseguir redesenhar, vai o arquivo original (JPEG/PNG/WebP até 3 MB). */
+  function readData(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result).split(",")[1] || ""); };
+      reader.onerror = function () { reject(reader.error || new Error("read")); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function original(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 3 * 1024 * 1024) {
+      return Promise.reject(new Error("original"));
+    }
+    return readData(file).then(function (data) {
+      return { url: URL.createObjectURL(file), data: data };
+    });
+  }
+
   function shrink(file) {
     return new Promise(function (resolve, reject) {
       var src = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
-        var scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
-        var w = Math.max(1, Math.round(img.naturalWidth * scale));
-        var h = Math.max(1, Math.round(img.naturalHeight * scale));
-        var canvas = document.createElement("canvas");
-        canvas.width = w; canvas.height = h;
-        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-        URL.revokeObjectURL(src);
-        canvas.toBlob(function (blob) {
-          if (!blob) return reject(new Error("blob"));
-          var reader = new FileReader();
-          reader.onload = function () {
-            resolve({ url: URL.createObjectURL(blob), data: String(reader.result).split(",")[1] || "" });
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        }, "image/jpeg", 0.82);
+        try {
+          var scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+          var w = Math.max(1, Math.round(img.naturalWidth * scale));
+          var h = Math.max(1, Math.round(img.naturalHeight * scale));
+          var canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(src);
+          var data = canvas.toDataURL("image/jpeg", 0.82).split(",")[1] || "";
+          if (data.length < 100) return reject(new Error("canvas"));
+          var bytes = atob(data), arr = new Uint8Array(bytes.length);
+          for (var i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+          resolve({ url: URL.createObjectURL(new Blob([arr], { type: "image/jpeg" })), data: data });
+        } catch (e) { reject(e); }
       };
       img.onerror = function () { URL.revokeObjectURL(src); reject(new Error("decode")); };
       img.src = src;
-    });
+    }).catch(function () { return original(file); });
   }
 
-  function addFiles(list) {
-    var files = Array.prototype.slice.call(list || []);
-    if (!files.length) return;
-    if (shots.length + files.length > MAX_IMAGES) status(t("tooMany"), true); else status("");
-    files = files.slice(0, MAX_IMAGES - shots.length);
-    files.reduce(function (chain, file) {
+  function addFiles(files) {
+    if (!files.length) return Promise.resolve();
+    shotsStatus(shots.length + pending + files.length > MAX_IMAGES ? t("tooMany") : "");
+    files = files.slice(0, Math.max(0, MAX_IMAGES - shots.length - pending));
+    pending += files.length;
+    renderShots();
+    return files.reduce(function (chain, file) {
       return chain.then(function () {
         return shrink(file).then(function (shot) {
           if (shots.length < MAX_IMAGES) shots.push(shot);
+        }, function () { shotsStatus(t("badImage")); }).then(function () {
+          pending--;
           renderShots();
-        }, function () { status(t("badImage"), true); });
+        });
       });
     }, Promise.resolve());
   }
@@ -275,6 +313,7 @@
   function send(ev) {
     ev.preventDefault();
     if (busy) return;
+    if (pending) { status(t("wait"), true); return; }
     var message = $("text").value.trim();
     if (!message) { status(t("empty"), true); $("text").focus(); return; }
     busy = true;
@@ -320,9 +359,14 @@
     show("problem", true);
     return;
   }
-  $("chat-link").href = "pro.html?k=" + encodeURIComponent(key) + "&lang=" + lang + "#help";
   renderShots();
-  $("file").addEventListener("change", function () { addFiles(this.files); this.value = ""; });
+  $("file").addEventListener("change", function () {
+    var input = this;
+    // Copia a lista antes: só limpa o campo depois de ler os arquivos
+    // (no iPhone, limpar antes pode invalidar a foto da câmera).
+    var files = Array.prototype.slice.call(input.files || []);
+    addFiles(files).then(function () { input.value = ""; });
+  });
   $("text").addEventListener("input", updateCount);
   $("form").addEventListener("submit", send);
   $("again").addEventListener("click", function () { show("done", false); show("form-box", true); status(""); });
