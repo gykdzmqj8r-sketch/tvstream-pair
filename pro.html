@@ -160,6 +160,24 @@
     }
   };
   var PLAN_IDS = ["annual", "semiannual", "quarterly"];
+  var PLAN_MONTHS = { annual: 12, semiannual: 6, quarterly: 3 };
+
+  /* Os preços do banco (sofatv_settings.prices) valem sobre os de cima, que
+     ficam só de reserva: um reajuste não precisa publicar esta página. */
+  function applyServerPrices(prices) {
+    if (!prices || typeof prices !== "object") return;
+    function ok(v) { return typeof v === "number" && isFinite(v) && v > 0 && v < 10000; }
+    Object.keys(PRICES).forEach(function (cur) {
+      var given = prices[cur];
+      if (!given) return;
+      PLAN_IDS.forEach(function (id) {
+        var plan = given[id] || {};
+        var months = PLAN_MONTHS[id];
+        if (ok(plan.sub)) PRICES[cur].sub[id] = [plan.sub, Math.round(plan.sub / months * 100) / 100];
+        if (ok(plan.once)) PRICES[cur].once[id] = [plan.once, Math.round(plan.once / months * 100) / 100];
+      });
+    });
+  }
 
   var TEXT = {
     pt: {
@@ -530,6 +548,7 @@
   if (!/^ST-[a-f0-9]{32}$/.test(key)) { render(); return; }
   rpc("sofatv_checkout", { p_key: key }).then(function (result) {
     data = result;
+    applyServerPrices(data && data.prices);
     render();
     if (data && data.status && data.status !== "invalid") setupChat();
   }, function () { session(t("offline"), "error"); });
