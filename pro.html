@@ -32,6 +32,10 @@
     .session.warn .session-dot { background: var(--c-accent); }
     .session.error { color: #ffb3b5; border-color: rgba(255, 90, 95, .3); }
     .session.error .session-dot { background: var(--c-live); }
+    #active + #buy { margin-top: 22px; }
+    .kind { display: flex; margin: 0 0 12px; padding: 4px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-surface-1); }
+    .kind button { flex: 1 1 0; min-width: 0; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--c-text-2); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .kind button[aria-pressed="true"] { background: var(--c-accent); color: var(--c-accent-ink); }
     .plans { display: grid; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
     .plan { position: relative; display: flex; align-items: center; width: 100%; padding: 16px; border: 2px solid var(--c-line); border-radius: 14px; background: var(--c-surface-1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .plan[aria-checked="true"] { border-color: var(--c-accent); background: linear-gradient(180deg, rgba(242, 184, 93, .1), var(--c-surface-1)); }
@@ -86,24 +90,29 @@
 
     <div id="session" class="session"><span class="session-dot"></span><span id="session-text" data-i18n="checking">Conferindo sua TV…</span></div>
 
-    <section id="buy" class="hidden">
-      <p class="lead" data-i18n="lead">Escolha o plano. Depois do pagamento, a TV libera sozinha em alguns segundos.</p>
-      <div class="plans" id="plans" role="radiogroup"></div>
-      <a id="pay" class="primary" href="#" rel="noopener"></a>
-      <ul class="perks">
-        <li data-i18n="perk1">Todos os recursos do Sofá TV, sem limite</li>
-        <li data-i18n="perk2">Vale para esta TV</li>
-        <li data-i18n="perk3">Renovação automática. Cancele quando quiser</li>
-      </ul>
-      <p class="fine" data-i18n="secure">Pagamento seguro pela Stripe.</p>
-    </section>
-
     <section id="active" class="card hidden">
       <h2 data-i18n="activeTitle">O Pro está ativo nesta TV</h2>
       <p id="active-text"></p>
       <a id="portal" class="secondary hidden" href="#" rel="noopener" data-i18n="manage">Gerenciar assinatura</a>
       <p id="no-portal" class="fine hidden" data-i18n="noPortal">Para trocar o cartão ou cancelar, fale com o suporte pelo e-mail do recibo.</p>
     </section>
+
+    <section id="buy" class="hidden">
+      <p class="lead" data-i18n="lead">Escolha o plano. Depois do pagamento, a TV libera sozinha em alguns segundos.</p>
+      <div class="kind" id="kind">
+        <button type="button" data-kind="sub" data-i18n="kindSub">Assinatura</button>
+        <button type="button" data-kind="once" data-i18n="kindOnce">Pagamento único</button>
+      </div>
+      <div class="plans" id="plans" role="radiogroup"></div>
+      <a id="pay" class="primary" href="#" rel="noopener"></a>
+      <ul class="perks">
+        <li data-i18n="perk1">Todos os recursos do Sofá TV, sem limite</li>
+        <li data-i18n="perk2">Vale para esta TV</li>
+        <li id="perk3"></li>
+      </ul>
+      <p class="fine" id="secure"></p>
+    </section>
+
 
     <section id="thanks" class="card hidden">
       <h2 data-i18n="thanksTitle">Pagamento recebido!</h2>
@@ -137,11 +146,20 @@
   var SUPABASE_URL = "https://gkaetterrcvugooiyonz.supabase.co";
   var SUPABASE_KEY = "sb_publishable_OgLipmaU1MX_Io8kUmBlZA_7u0HnyFc";
 
-  var PLANS = [
-    { id: "annual", price: "R$ 59,90", monthly: "R$ 4,99", best: true },
-    { id: "semiannual", price: "R$ 34,90", monthly: "R$ 5,82" },
-    { id: "quarterly", price: "R$ 19,90", monthly: "R$ 6,63" }
-  ];
+  /* Real no Brasil, dólar no resto do mundo. A TV manda a moeda no QR
+     (&cur=); os links da Stripe têm as duas e cobram pela localização de
+     quem paga. sub: assinatura; once: pagamento único (não renova). */
+  var PRICES = {
+    BRL: {
+      sub: { annual: [59.90, 4.99], semiannual: [34.90, 5.82], quarterly: [19.90, 6.63] },
+      once: { annual: [71.90, 5.99], semiannual: [41.90, 6.98], quarterly: [23.90, 7.97] }
+    },
+    USD: {
+      sub: { annual: [14.99, 1.25], semiannual: [8.99, 1.50], quarterly: [4.99, 1.66] },
+      once: { annual: [17.99, 1.50], semiannual: [10.99, 1.83], quarterly: [5.99, 2.00] }
+    }
+  };
+  var PLAN_IDS = ["annual", "semiannual", "quarterly"];
 
   var TEXT = {
     pt: {
@@ -149,10 +167,16 @@
       lead: "Escolha o plano. Depois do pagamento, a TV libera sozinha em alguns segundos.",
       annual: "Anual", semiannual: "Semestral", quarterly: "Trimestral", best: "Mais vantajoso",
       per_annual: "por ano", per_semiannual: "a cada 6 meses", per_quarterly: "a cada 3 meses",
-      monthly: "equivale a {m} por mês", pay: "Assinar · {p}", soon: "Pagamento disponível em breve",
+      monthly: "equivale a {m} por mês", pay: "Assinar · {p}", payOnce: "Pagar · {p}", soon: "Pagamento disponível em breve",
+      kindSub: "Assinatura", kindOnce: "Pagamento único",
+      once_annual: "12 meses", once_semiannual: "6 meses", once_quarterly: "3 meses", oncePer: "uma vez",
+      perk3once: "Paga uma vez. Não renova sozinho", secureOnce: "Pagamento seguro pela Stripe. Cartão ou Pix.",
+      leadOnce: "Paga uma vez e usa pelo período escolhido. Depois do pagamento, a TV libera sozinha.",
+      leadMore: "Quer mais tempo? O que você comprar agora é somado à validade atual.",
+      onceUntil: "{plan} · pagamento único, válido até {d}",
       perk1: "Todos os recursos do Sofá TV, sem limite", perk2: "Vale para esta TV",
       perk3: "Renovação automática. Cancele quando quiser", secure: "Pagamento seguro pela Stripe.",
-      activeTitle: "O Pro está ativo nesta TV", mine: "Sua assinatura", noPortal: "Para trocar o cartão ou cancelar, fale com o suporte aqui embaixo.", renews: "{plan} · renova em {d}", until: "{plan} · válido até {d}",
+      activeTitle: "O Pro está ativo nesta TV", mine: "Sua assinatura", mineOnce: "Seu Sofá TV Pro", noPortal: "Para trocar o cartão ou cancelar, fale com o suporte aqui embaixo.", renews: "{plan} · renova em {d}", until: "{plan} · válido até {d}",
       manage: "Gerenciar assinatura", thanksTitle: "Pagamento recebido!",
       thanksText: "A TV libera sozinha em alguns segundos. Pode voltar para o sofá.",
       problemTitle: "Não encontramos esta TV", problemText: "Abra de novo o QR Code mostrado na tela da TV.",
@@ -171,10 +195,16 @@
       lead: "Pick a plan. After payment, the TV unlocks by itself in a few seconds.",
       annual: "Yearly", semiannual: "6 months", quarterly: "3 months", best: "Best value",
       per_annual: "per year", per_semiannual: "every 6 months", per_quarterly: "every 3 months",
-      monthly: "about {m} per month", pay: "Subscribe · {p}", soon: "Payment available soon",
+      monthly: "about {m} per month", pay: "Subscribe · {p}", payOnce: "Pay · {p}", soon: "Payment available soon",
+      kindSub: "Subscription", kindOnce: "One-time payment",
+      once_annual: "12 months", once_semiannual: "6 months", once_quarterly: "3 months", oncePer: "once",
+      perk3once: "Pay once. No automatic renewal", secureOnce: "Secure payment by Stripe.",
+      leadOnce: "Pay once and use it for the period you pick. After payment, the TV unlocks by itself.",
+      leadMore: "Want more time? Whatever you buy now is added to your current expiry.",
+      onceUntil: "{plan} · one-time payment, valid until {d}",
       perk1: "Every Sofá TV feature, no limits", perk2: "For this TV",
       perk3: "Renews automatically. Cancel anytime", secure: "Secure payment by Stripe.",
-      activeTitle: "Pro is active on this TV", mine: "Your subscription", noPortal: "To change your card or cancel, contact support below.", renews: "{plan} · renews on {d}", until: "{plan} · valid until {d}",
+      activeTitle: "Pro is active on this TV", mine: "Your subscription", mineOnce: "Your Sofá TV Pro", noPortal: "To change your card or cancel, contact support below.", renews: "{plan} · renews on {d}", until: "{plan} · valid until {d}",
       manage: "Manage subscription", thanksTitle: "Payment received!",
       thanksText: "The TV unlocks by itself in a few seconds. Back to the couch.",
       problemTitle: "We couldn't find this TV", problemText: "Scan the QR code on the TV screen again.",
@@ -193,10 +223,16 @@
       lead: "Elige el plan. Después del pago, la TV se desbloquea sola en unos segundos.",
       annual: "Anual", semiannual: "Semestral", quarterly: "Trimestral", best: "Más conveniente",
       per_annual: "por año", per_semiannual: "cada 6 meses", per_quarterly: "cada 3 meses",
-      monthly: "equivale a {m} por mes", pay: "Suscribirse · {p}", soon: "Pago disponible pronto",
+      monthly: "equivale a {m} por mes", pay: "Suscribirse · {p}", payOnce: "Pagar · {p}", soon: "Pago disponible pronto",
+      kindSub: "Suscripción", kindOnce: "Pago único",
+      once_annual: "12 meses", once_semiannual: "6 meses", once_quarterly: "3 meses", oncePer: "una vez",
+      perk3once: "Pagas una vez. No se renueva solo", secureOnce: "Pago seguro con Stripe.",
+      leadOnce: "Pagas una vez y lo usas durante el período elegido. Después del pago, la TV se desbloquea sola.",
+      leadMore: "¿Quieres más tiempo? Lo que compres ahora se suma a la validez actual.",
+      onceUntil: "{plan} · pago único, válido hasta {d}",
       perk1: "Todas las funciones de Sofá TV, sin límites", perk2: "Para esta TV",
       perk3: "Renovación automática. Cancela cuando quieras", secure: "Pago seguro con Stripe.",
-      activeTitle: "Pro está activo en esta TV", mine: "Tu suscripción", noPortal: "Para cambiar la tarjeta o cancelar, habla con soporte aquí abajo.", renews: "{plan} · se renueva el {d}", until: "{plan} · válido hasta {d}",
+      activeTitle: "Pro está activo en esta TV", mine: "Tu suscripción", mineOnce: "Tu Sofá TV Pro", noPortal: "Para cambiar la tarjeta o cancelar, habla con soporte aquí abajo.", renews: "{plan} · se renueva el {d}", until: "{plan} · válido hasta {d}",
       manage: "Administrar suscripción", thanksTitle: "¡Pago recibido!",
       thanksText: "La TV se desbloquea sola en unos segundos. Vuelve al sofá.",
       problemTitle: "No encontramos esta TV", problemText: "Escanea de nuevo el código QR de la pantalla de la TV.",
@@ -217,7 +253,24 @@
   var key = params.get("k") || "";
   var lang = pickLanguage();
   var selected = "annual";
+  var kind = "sub";
   var data = null;
+  var currency = pickCurrency();
+
+  function pickCurrency() {
+    var q = (params.get("cur") || "").toUpperCase();
+    if (PRICES[q]) return q;
+    try {
+      var zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      if (/^America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Maceio|Araguaina|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Eirunepe|Santarem|Noronha)$/.test(zone)) return "BRL";
+    } catch (e) {}
+    return "USD";
+  }
+  function money(v) {
+    var fixed = v.toFixed(2);
+    if (currency === "BRL") return "R$ " + fixed.replace(".", ",");
+    return lang === "en" ? "$" + fixed : "US$ " + fixed.replace(".", ",");
+  }
 
   function pickLanguage() {
     var q = (params.get("lang") || "").toLowerCase();
@@ -249,38 +302,50 @@
     }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   }
 
+  /* Com assinatura que renova, não oferece o avulso (pagaria duas vezes). */
+  function onceAllowed() { return !(data && data.subscribed); }
+
   function renderPlans() {
+    if (kind === "once" && !onceAllowed()) kind = "sub";
+    // Pro avulso ativo: só oferece somar mais tempo avulso.
+    show("kind", onceAllowed() && !(data && data.status === "active"));
+    Array.prototype.forEach.call($("kind").querySelectorAll("button"), function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-kind") === kind));
+    });
+    $("perk3").textContent = t(kind === "once" ? "perk3once" : "perk3");
+    $("secure").textContent = t(kind === "once" && currency === "BRL" ? "secureOnce" : "secure");
     var box = $("plans");
     box.innerHTML = "";
-    PLANS.forEach(function (plan) {
+    PLAN_IDS.forEach(function (id) {
+      var p = PRICES[currency][kind][id];
       var b = document.createElement("button");
       b.type = "button";
       b.className = "plan";
       b.setAttribute("role", "radio");
-      b.setAttribute("aria-checked", String(plan.id === selected));
+      b.setAttribute("aria-checked", String(id === selected));
       b.innerHTML = '<span class="radio"></span><span class="plan-copy"><span class="plan-name"></span>' +
         '<span class="plan-sub"></span></span><span class="plan-price"><b></b><span></span></span>';
-      b.querySelector(".plan-name").textContent = t(plan.id);
-      if (plan.best) {
+      b.querySelector(".plan-name").textContent = t(kind === "once" ? "once_" + id : id);
+      if (id === "annual") {
         var badge = document.createElement("span");
         badge.className = "badge";
         badge.textContent = t("best");
         b.querySelector(".plan-name").appendChild(badge);
       }
-      b.querySelector(".plan-sub").textContent = t("monthly", { m: plan.monthly });
-      b.querySelector(".plan-price b").textContent = plan.price;
-      b.querySelector(".plan-price span").textContent = t("per_" + plan.id);
-      b.addEventListener("click", function () { selected = plan.id; renderPlans(); });
+      b.querySelector(".plan-sub").textContent = t("monthly", { m: money(p[1]) });
+      b.querySelector(".plan-price b").textContent = money(p[0]);
+      b.querySelector(".plan-price span").textContent = kind === "once" ? t("oncePer") : t("per_" + id);
+      b.addEventListener("click", function () { selected = id; renderPlans(); });
       box.appendChild(b);
     });
-    var plan = PLANS.filter(function (p) { return p.id === selected; })[0];
-    var link = data && data.checkout && data.checkout[selected];
+    var price = money(PRICES[currency][kind][selected][0]);
+    var link = data && data.checkout && data.checkout[(kind === "once" ? "once_" : "") + selected];
     var pay = $("pay");
     if (link) {
       var sep = link.indexOf("?") < 0 ? "?" : "&";
       pay.href = link + sep + "client_reference_id=" + encodeURIComponent(key) + "&locale=" + LOCALE[lang];
       pay.removeAttribute("aria-disabled");
-      pay.textContent = t("pay", { p: plan.price });
+      pay.textContent = t(kind === "once" ? "payOnce" : "pay", { p: price });
       pay.style.opacity = "";
       pay.style.pointerEvents = "";
     } else {
@@ -290,6 +355,8 @@
       pay.style.opacity = ".45";
       pay.style.pointerEvents = "none";
     }
+    var lead = document.querySelector("#buy .lead");
+    lead.textContent = data && data.status === "active" ? t("leadMore") : t(kind === "once" ? "leadOnce" : "lead");
   }
 
   function render() {
@@ -304,12 +371,21 @@
       show("problem", true);
       return;
     }
-    var planName = t(data.plan || "annual");
+    var planName = t((data.onetime ? "once_" : "") + (data.plan || "annual"));
     if (data.status === "active") {
       session(t("active") + " · " + t("tv", { c: code }), "ok");
-      $("active-text").textContent = t(data.canceled ? "until" : "renews", { plan: planName, d: date(data.paid_until) });
-      document.querySelector("h1").textContent = t("mine");
-      document.title = t("mine") + " · Sofá TV Pro";
+      $("active-text").textContent = data.onetime ? t("onceUntil", { plan: planName, d: date(data.paid_until) })
+        : t(data.canceled ? "until" : "renews", { plan: planName, d: date(data.paid_until) });
+      document.querySelector("h1").textContent = t(data.onetime ? "mineOnce" : "mine");
+      document.title = t(data.onetime ? "mineOnce" : "mine") + " · Sofá TV Pro";
+      if (data.onetime && !data.subscribed) {
+        // Avulso: nada para gerenciar; dá para comprar mais tempo.
+        show("active", true);
+        kind = "once";
+        renderPlans();
+        show("buy", true);
+        return;
+      }
       if (data.portal_url) { $("portal").href = data.portal_url; show("portal", true); }
       else { show("no-portal", true); }
       show("active", true);
@@ -446,6 +522,10 @@
     node.textContent = t(node.getAttribute("data-i18n"));
   });
   document.title = t("title");
+
+  Array.prototype.forEach.call($("kind").querySelectorAll("button"), function (b) {
+    b.addEventListener("click", function () { kind = b.getAttribute("data-kind"); renderPlans(); });
+  });
 
   if (!/^ST-[a-f0-9]{32}$/.test(key)) { render(); return; }
   rpc("sofatv_checkout", { p_key: key }).then(function (result) {
